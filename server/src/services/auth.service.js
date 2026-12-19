@@ -32,6 +32,7 @@ function issueAccessToken(user) {
       sub: user.id,
       orgId: user.organization_id,
       role: user.role,
+      tv: user.token_version ?? 1,
       type: 'access'
     },
     env.jwtAccessSecret,
@@ -110,6 +111,7 @@ export const authService = {
 
       const rawRefreshToken = crypto.randomBytes(48).toString('hex');
       const refreshHash = sha256(rawRefreshToken);
+      const familyId = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + parseDurationMs(env.jwtRefreshExpiresIn));
 
       await refreshTokensRepository.create(
@@ -117,7 +119,8 @@ export const authService = {
           organizationId: org.id,
           userId: user.id,
           tokenHash: refreshHash,
-          expiresAt
+          expiresAt,
+          familyId
         },
         client
       );
@@ -187,6 +190,7 @@ export const authService = {
 
     const rawRefreshToken = crypto.randomBytes(48).toString('hex');
     const refreshHash = sha256(rawRefreshToken);
+    const familyId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + parseDurationMs(env.jwtRefreshExpiresIn));
 
     await withTransaction(async (client) => {
@@ -196,7 +200,8 @@ export const authService = {
           organizationId: userRecord.organization_id,
           userId: userRecord.id,
           tokenHash: refreshHash,
-          expiresAt
+          expiresAt,
+          familyId
         },
         client
       );
@@ -226,14 +231,45 @@ export const authService = {
     };
   },
 
-  async refresh({ refreshToken }) {
+  async refresh({ refreshToken, requestMeta = {} }) {
     if (!refreshToken) {
       throw new AuthenticationError('Refresh token is missing.', 'INVALID_TOKEN');
     }
 
     const tokenHash = sha256(refreshToken);
-    const existing = await refreshTokensRepository.findActiveByHash(tokenHash);
+    const existing = await refreshTokensRepository.findByHash(tokenHash);
     if (!existing) {
+      throw new AuthenticationError('Refresh token is invalid or expired.', 'INVALID_TOKEN');
+    }
+
+    // Reuse detection: if a previously rotated/revoked refresh token is presented again,
+    // revoke the entire token family and bump token_version to kill active access tokens.
+    if (existing.revoked_at !== null) {
+      await withTransaction(async (client) => {
+        await refreshTokensRepository.revokeFamily(existing.family_id, client);
+        await usersRepository.incrementTokenVersion(existing.user_id, existing.organization_id, client);
+        await auditRepository.create(
+          {
+            organizationId: existing.organization_id,
+            actorUserId: existing.user_id,
+            eventType: 'REFRESH_TOKEN_REUSE_DETECTED',
+            entityType: 'user',
+            entityId: existing.user_id,
+            metadata: {
+              ...requestMeta,
+              familyId: existing.family_id
+            }
+          },
+          client
+        );
+      });
+      throw new AuthenticationError(
+        'Refresh token reuse detected. Session family revoked.',
+        'TOKEN_REUSE_DETECTED'
+      );
+    }
+
+    if (new Date(existing.expires_at) <= new Date()) {
       throw new AuthenticationError('Refresh token is invalid or expired.', 'INVALID_TOKEN');
     }
     if (existing.user_status !== 'active' || existing.organization_status !== 'active') {
@@ -245,13 +281,14 @@ export const authService = {
     const expiresAt = new Date(Date.now() + parseDurationMs(env.jwtRefreshExpiresIn));
 
     await withTransaction(async (client) => {
-      await refreshTokensRepository.revokeByHash(tokenHash, client);
+      await refreshTokensRepository.revokeByHash(tokenHash, client, newHash);
       await refreshTokensRepository.create(
         {
           organizationId: existing.organization_id,
           userId: existing.user_id,
           tokenHash: newHash,
-          expiresAt
+          expiresAt,
+          familyId: existing.family_id
         },
         client
       );
@@ -260,28 +297,59 @@ export const authService = {
     const accessToken = issueAccessToken({
       id: existing.user_id,
       organization_id: existing.organization_id,
-      role: existing.role
+      role: existing.role,
+      token_version: existing.token_version
     });
 
     return {
+      user: {
+        id: existing.user_id,
+        organizationId: existing.organization_id,
+        name: existing.name,
+        email: existing.email,
+        role: existing.role,
+        status: existing.user_status
+      },
+      organization: {
+        id: existing.organization_id,
+        name: existing.organization_name,
+        slug: existing.organization_slug
+      },
       accessToken,
       refreshToken: newRawRefreshToken
     };
   },
 
   async logout({ refreshToken, auth = null, requestMeta = {} }) {
-    if (refreshToken) {
-      await refreshTokensRepository.revokeByHash(sha256(refreshToken));
-    }
-    if (auth) {
-      await auditRepository.create({
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        eventType: 'USER_LOGGED_OUT',
-        entityType: 'user',
-        entityId: auth.userId,
-        metadata: requestMeta
-      });
-    }
+    await withTransaction(async (client) => {
+      let tokenRecord = null;
+      if (refreshToken) {
+        const tokenHash = sha256(refreshToken);
+        tokenRecord = await refreshTokensRepository.findByHash(tokenHash, client);
+        if (tokenRecord?.family_id) {
+          await refreshTokensRepository.revokeFamily(tokenRecord.family_id, client);
+        } else {
+          await refreshTokensRepository.revokeByHash(tokenHash, client);
+        }
+      }
+
+      const targetUserId = auth?.userId || tokenRecord?.user_id || null;
+      const targetOrgId = auth?.organizationId || tokenRecord?.organization_id || null;
+
+      if (targetUserId && targetOrgId) {
+        await usersRepository.incrementTokenVersion(targetUserId, targetOrgId, client);
+        await auditRepository.create(
+          {
+            organizationId: targetOrgId,
+            actorUserId: targetUserId,
+            eventType: 'USER_LOGGED_OUT',
+            entityType: 'user',
+            entityId: targetUserId,
+            metadata: requestMeta
+          },
+          client
+        );
+      }
+    });
   }
 };

@@ -1,44 +1,53 @@
 import { Router } from 'express';
-import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
-import { usersRepository } from '../repositories/users.repository.js';
 import { authController } from '../controllers/auth.controller.js';
-import { authenticate } from '../middleware/auth.middleware.js';
+import {
+  authenticate,
+  extractAccessToken,
+  resolveAuthenticatedPrincipal
+} from '../middleware/auth.middleware.js';
 import { authRateLimiter } from '../middleware/rateLimiter.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
-import { loginSchema, refreshSchema, registerSchema } from '../validators/auth.validator.js';
+import { AuthenticationError } from '../utils/errors.js';
+import {
+  loginSchema,
+  logoutSchema,
+  refreshSchema,
+  registerSchema
+} from '../validators/auth.validator.js';
 
 async function optionalAdminAuth(req, _res, next) {
-  const authHeader = req.headers.authorization;
-  const token =
-    typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
-      ? authHeader.slice(7).trim()
-      : req.cookies?.verdict_access_token || null;
-
-  if (!token) {
-    return next();
-  }
-
   try {
-    const payload = jwt.verify(token, env.jwtAccessSecret, { algorithms: ['HS256'] });
-    if (payload?.sub && payload?.orgId && payload?.type === 'access') {
-      const user = await usersRepository.findById(payload.sub, payload.orgId);
-      if (user && user.status === 'active') {
-        req.auth = {
-          userId: user.id,
-          organizationId: user.organization_id,
-          role: user.role
-        };
-      }
+    const { token, malformedAuthHeader } = extractAccessToken(req);
+    if (malformedAuthHeader) {
+      return next(new AuthenticationError('Invalid Authorization header format.', 'INVALID_TOKEN'));
     }
+    if (!token) {
+      return next();
+    }
+
+    req.auth = await resolveAuthenticatedPrincipal(token);
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function optionalLogoutAuth(req, _res, next) {
+  try {
+    const { token, malformedAuthHeader } = extractAccessToken(req);
+    if (!token || malformedAuthHeader) {
+      return next();
+    }
+    req.auth = await resolveAuthenticatedPrincipal(token);
   } catch {
-    // Ignore invalid optional token on public register; handled as unauthenticated signup
+    // Allow logout even if the access token expired; refresh token family revocation handles invalidation
   }
   return next();
 }
 
 export const authRouter = Router();
 
+authRouter.get('/csrf', authController.csrf);
 authRouter.post(
   '/register',
   authRateLimiter,
@@ -48,5 +57,11 @@ authRouter.post(
 );
 authRouter.post('/login', authRateLimiter, validate({ body: loginSchema }), authController.login);
 authRouter.post('/refresh', authRateLimiter, validate({ body: refreshSchema }), authController.refresh);
-authRouter.post('/logout', optionalAdminAuth, authController.logout);
+authRouter.post(
+  '/logout',
+  authRateLimiter,
+  optionalLogoutAuth,
+  validate({ body: logoutSchema }),
+  authController.logout
+);
 authRouter.get('/me', authenticate, authController.me);

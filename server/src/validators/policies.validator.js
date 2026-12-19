@@ -54,3 +54,10 @@ export const createPolicyVersionSchema = z
       });
     }
   });
+
+export const publishPolicyVersionSchema = z
+  .object({
+    allowOverlap: z.boolean().optional().default(false)
+  })
+  .strict()
+  .default({ allowOverlap: false });

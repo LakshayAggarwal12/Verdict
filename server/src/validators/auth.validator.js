@@ -34,4 +34,12 @@ export const refreshSchema = z
   .object({
     refreshToken: z.string().min(16).optional()
   })
-  .strict();
+  .strict()
+  .default({});
+
+export const logoutSchema = z
+  .object({
+    refreshToken: z.string().min(16).optional()
+  })
+  .strict()
+  .default({});

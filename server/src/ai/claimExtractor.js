@@ -27,12 +27,17 @@ export function validateAndSanitizeExtraction(rawOutput, originalMessage) {
     const quote = claim.quoted_text.trim();
     return quote.length > 0 && normalizedMessage.includes(quote.toLowerCase());
   });
+  const validReferencedIds = (parsed.data.referenced_ids || []).filter((refId) => {
+    const candidate = String(refId || '').trim();
+    return candidate.length > 0 && normalizedMessage.includes(candidate.toLowerCase());
+  });
 
   return {
     ok: true,
     data: {
       ...parsed.data,
-      claims: validClaims
+      claims: validClaims,
+      referenced_ids: validReferencedIds
     }
   };
 }

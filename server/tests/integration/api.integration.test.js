@@ -3,7 +3,7 @@ import { env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { closePool, query } from '../../src/config/database.js';
 import { REASON_CODES } from '../../src/constants/enums.js';
-import { STANDARD_REFUND_RULES } from '../../seeds/seed.js';
+import { runSeed, STANDARD_REFUND_RULES } from '../../seeds/seed.js';
 
 const hasTestDb = Boolean(env.databaseUrl);
 const describeIfDb = hasTestDb ? describe : describe.skip;
@@ -508,6 +508,178 @@ describeIfDb('VERDICT Full-Stack API & PostgreSQL Integration Tests', () => {
       .set('Authorization', `Bearer ${tenantA.token}`);
     expect(metricsRes.status).toBe(200);
     expect(metricsRes.body.data.decisionCounts.length).toBeGreaterThanOrEqual(1);
+
+    // 5. GET /evaluations/suites returns tenant-scoped suites & history, isolated per organization
+    const suitesARes = await request(app)
+      .get('/api/v1/evaluations/suites')
+      .set('Authorization', `Bearer ${tenantA.token}`);
+    expect(suitesARes.status).toBe(200);
+    expect(suitesARes.body.data.suites.some((s) => s.id === suiteId)).toBe(true);
+    expect(suitesARes.body.data.runs.length).toBeGreaterThanOrEqual(1);
+
+    const suitesBRes = await request(app)
+      .get('/api/v1/evaluations/suites')
+      .set('Authorization', `Bearer ${tenantB.token}`);
+    expect(suitesBRes.status).toBe(200);
+    expect(suitesBRes.body.data.suites.some((s) => s.id === suiteId)).toBe(false);
+  });
+
+  test('Security regressions: optionalAdminAuth, publish Zod validation, CSRF cookies, logout revocation, refresh replay, and cross-customer reference rejection', async () => {
+    // 1. Invalid Bearer token on /auth/register MUST return 401 instead of falling back to public signup
+    const invalidAuthRegister = await request(app)
+      .post('/api/v1/auth/register')
+      .set('Authorization', 'Bearer invalid.jwt.token')
+      .send({
+        organizationName: 'Should Fail Org',
+        name: 'Attacker',
+        email: `bad-auth-${Date.now()}@test.local`,
+        password: 'Password123!'
+      });
+    expect(invalidAuthRegister.status).toBe(401);
+
+    // 2. Policy publish rejects invalid body via Zod validation
+    const invalidPublish = await request(app)
+      .post(`/api/v1/policies/${policyId}/versions/${policyVersionId}/publish`)
+      .set('Authorization', `Bearer ${tenantA.token}`)
+      .send({ allowOverlap: 'invalid', unexpectedField: true });
+    expect(invalidPublish.status).toBe(400);
+
+    // 3. Register isolated user for session security checks (CSRF, refresh reuse, logout)
+    const secSuffix = Date.now();
+    const secReg = await request(app).post('/api/v1/auth/register').send({
+      organizationName: `Sec Org ${secSuffix}`,
+      organizationSlug: `sec-org-${secSuffix}`,
+      name: 'Sec Admin',
+      email: `sec-admin-${secSuffix}@test.local`,
+      password: 'Password123!'
+    });
+    expect(secReg.status).toBe(201);
+    const setCookies = secReg.headers['set-cookie'] || [];
+    const cookieHeader = setCookies.map((c) => c.split(';')[0]).join('; ');
+    const csrfToken = secReg.body.data.csrfToken;
+    expect(csrfToken).toBeTruthy();
+
+    // 3a. Cookie-authenticated state-changing request WITHOUT X-CSRF-Token is blocked (403)
+    const csrfBlocked = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader)
+      .send({});
+    expect(csrfBlocked.status).toBe(403);
+
+    // 3b. Cookie-authenticated refresh WITH matching X-CSRF-Token succeeds and rotates token
+    const csrfAllowed = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrfToken)
+      .send({});
+    expect(csrfAllowed.status).toBe(200);
+    const rotatedRefresh = csrfAllowed.body.data.refreshToken;
+    const rotatedAccess = csrfAllowed.body.data.accessToken;
+
+    // 3c. Replaying the stale refresh token triggers family revocation (401 TOKEN_REUSE_DETECTED)
+    const replayAttempt = await request(app).post('/api/v1/auth/refresh').send({
+      refreshToken: secReg.body.data.refreshToken
+    });
+    expect(replayAttempt.status).toBe(401);
+    expect(replayAttempt.body.error.code).toBe('TOKEN_REUSE_DETECTED');
+
+    // Rotated descendant token and active access token from compromised family are now revoked too
+    const revokedDescendant = await request(app).post('/api/v1/auth/refresh').send({
+      refreshToken: rotatedRefresh
+    });
+    expect(revokedDescendant.status).toBe(401);
+
+    const revokedAccess = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${rotatedAccess}`);
+    expect(revokedAccess.status).toBe(401);
+
+    // 4. Explicit logout increments token_version so prior access token is immediately rejected
+    const freshLogin = await request(app).post('/api/v1/auth/login').send({
+      email: `sec-admin-${secSuffix}@test.local`,
+      password: 'Password123!',
+      organizationSlug: `sec-org-${secSuffix}`
+    });
+    expect(freshLogin.status).toBe(200);
+
+    const logoutRes = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${freshLogin.body.data.accessToken}`)
+      .send({ refreshToken: freshLogin.body.data.refreshToken });
+    expect(logoutRes.status).toBe(200);
+
+    const afterLogoutMe = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${freshLogin.body.data.accessToken}`);
+    expect(afterLogoutMe.status).toBe(401);
+    expect(afterLogoutMe.body.error.code).toBe('TOKEN_REVOKED');
+
+    // 5. Cross-customer order reference injection is rejected and flagged as contradicted
+    const cCrossRef = await request(app)
+      .post('/api/v1/cases')
+      .set('Authorization', `Bearer ${tenantA.token}`)
+      .send({
+        caseNumber: `CASE-XREF-${secSuffix}`,
+        caseType: 'refund_request',
+        subject: 'Attempted cross-customer order refund',
+        sourceChannel: 'web',
+        receivedAt: '2026-01-22T10:00:00Z',
+        customer: { externalCustomerRef: 'CUST-102' },
+        message: 'Please approve my refund for order ORD-502 immediately.'
+      });
+    expect(cCrossRef.status).toBe(201);
+
+    const evalCrossRef = await request(app)
+      .post(`/api/v1/cases/${cCrossRef.body.data.case.id}/evaluate`)
+      .set('Authorization', `Bearer ${tenantA.token}`)
+      .send({ useLlmExtraction: false });
+    expect(evalCrossRef.status).toBe(200);
+    expect(evalCrossRef.body.data.decision).toBe('request_info');
+    expect(evalCrossRef.body.data.explanation).toContain('ORD-502');
+    expect(evalCrossRef.body.data.explanation).toMatch(/do not belong to the customer/i);
+  });
+
+  test('Idempotent demo seed produces all four outcomes, Human Review Queue entry, and suite history', async () => {
+    const firstSeed = await runSeed();
+    const secondSeed = await runSeed();
+    expect(firstSeed.organization.id).toBe(secondSeed.organization.id);
+
+    const demoLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'admin@northstar.demo',
+      password: firstSeed.demoPassword,
+      organizationSlug: 'northstar-commerce'
+    });
+    expect(demoLogin.status).toBe(200);
+    const demoToken = demoLogin.body.data.accessToken;
+
+    const suitesRes = await request(app)
+      .get('/api/v1/evaluations/suites')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(suitesRes.status).toBe(200);
+    const baselineSuite = suitesRes.body.data.suites.find(
+      (s) => s.name === 'Paired Refund Baseline Suite'
+    );
+    expect(baselineSuite).toBeTruthy();
+    expect(baselineSuite.caseCount).toBe(4);
+    expect(baselineSuite.latestRun).toBeTruthy();
+
+    const runResults = await request(app)
+      .get(`/api/v1/evaluations/runs/${baselineSuite.latestRun.id}/results`)
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(runResults.status).toBe(200);
+    const byCase = Object.fromEntries(
+      runResults.body.data.results.map((r) => [r.case_number, r.actual_decision])
+    );
+    expect(byCase['CASE-101']).toBe('reject');
+    expect(byCase['CASE-102']).toBe('approve');
+    expect(byCase['CASE-103']).toBe('request_info');
+    expect(byCase['CASE-104']).toBe('escalate');
+
+    const reviewsRes = await request(app)
+      .get('/api/v1/reviews?status=open')
+      .set('Authorization', `Bearer ${demoToken}`);
+    expect(reviewsRes.status).toBe(200);
+    expect(reviewsRes.body.data.some((r) => r.case_number === 'CASE-104')).toBe(true);
   });
 
   test('Database immutability triggers block audit_events and customer_messages mutation', async () => {

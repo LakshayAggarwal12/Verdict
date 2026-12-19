@@ -15,6 +15,11 @@ export const evaluationsRouter = Router();
 
 evaluationsRouter.use(authenticate);
 
+evaluationsRouter.get(
+  '/suites',
+  requireCapability('view_cases'),
+  evaluationsController.listSuites
+);
 evaluationsRouter.post(
   '/suites',
   requireCapability('create_evaluation_suite'),

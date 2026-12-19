@@ -16,7 +16,7 @@ export const authService = {
     const result = data.data;
     tokenStorage.setTokens({
       accessToken: result.accessToken,
-      refreshToken: result.refreshToken
+      csrfToken: result.csrfToken
     });
     return result;
   },
@@ -36,7 +36,7 @@ export const authService = {
     const result = data.data;
     tokenStorage.setTokens({
       accessToken: result.accessToken,
-      refreshToken: result.refreshToken
+      csrfToken: result.csrfToken
     });
     return result;
   },
@@ -47,9 +47,8 @@ export const authService = {
   },
 
   async logout() {
-    const refreshToken = tokenStorage.getRefreshToken();
     try {
-      await api.post('/auth/logout', refreshToken ? { refreshToken } : {});
+      await api.post('/auth/logout', {});
     } finally {
       tokenStorage.clear();
     }

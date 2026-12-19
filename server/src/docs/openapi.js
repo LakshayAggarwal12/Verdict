@@ -89,7 +89,10 @@ export const openApiSpec = {
     '/reviews/{reviewId}/assign': { post: { summary: 'Assign review to reviewer' } },
     '/reviews/{reviewId}/resolve': { post: { summary: 'Resolve or dismiss review without altering automated decision' } },
     '/reviews/{reviewId}/note': { post: { summary: 'Append reviewer note' } },
-    '/evaluations/suites': { post: { summary: 'Create evaluation suite' } },
+    '/evaluations/suites': {
+      get: { summary: 'List evaluation suites and execution run history' },
+      post: { summary: 'Create evaluation suite' }
+    },
     '/evaluations/suites/{suiteId}/cases': { post: { summary: 'Add paired/test cases to suite' } },
     '/evaluations/suites/{suiteId}/run': { post: { summary: 'Execute evaluation suite and compute 100-point rubric score' } },
     '/evaluations/runs/{runId}': { get: { summary: 'Get evaluation run summary and results' } },

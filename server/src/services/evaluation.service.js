@@ -110,8 +110,12 @@ export const evaluationService = {
     const customerMessages = messages.filter((m) => m.sender_type === 'customer');
     const extractedClaimsWithMessage = [];
     const referencedIds = new Set();
+    const referencedIdMessageMap = new Map();
     if (caseRecord.external_reference) {
       referencedIds.add(caseRecord.external_reference);
+      if (customerMessages[0]?.id) {
+        referencedIdMessageMap.set(caseRecord.external_reference, customerMessages[0].id);
+      }
     }
 
     const extractionLogs = [];
@@ -123,6 +127,9 @@ export const evaluationService = {
 
       for (const ref of extraction.referenced_ids || []) {
         referencedIds.add(ref);
+        if (!referencedIdMessageMap.has(ref)) {
+          referencedIdMessageMap.set(ref, msg.id);
+        }
       }
       for (const claim of extraction.claims || []) {
         extractedClaimsWithMessage.push({
@@ -132,15 +139,24 @@ export const evaluationService = {
       }
     }
 
-    // 4. Resolve authoritative transactions & exceptions
+    // 4. Resolve authoritative transactions & exceptions (enforcing customer ownership)
     const transactionsMap = new Map();
+    const mismatchedReferences = [];
     for (const ref of referencedIds) {
       const tx = await recordsRepository.findTransactionByExternalRef(organizationId, ref);
-      if (tx) {
-        transactionsMap.set(tx.id, tx);
+      if (!tx) continue;
+
+      if (caseRecord.customer_id && tx.customer_id !== caseRecord.customer_id) {
+        mismatchedReferences.push({
+          referencedId: ref,
+          customerMessageId: referencedIdMessageMap.get(ref) || customerMessages[0]?.id || null
+        });
+        continue;
       }
+
+      transactionsMap.set(tx.id, tx);
     }
-    if (transactionsMap.size === 0 && caseRecord.customer_id) {
+    if (transactionsMap.size === 0 && caseRecord.customer_id && mismatchedReferences.length === 0) {
       const { rows } = await recordsRepository.listTransactions(organizationId, {
         customerId: caseRecord.customer_id,
         transactionType: 'purchase',
@@ -190,6 +206,7 @@ export const evaluationService = {
       exceptions,
       sourceChecks,
       extractedClaims: extractedClaimsWithMessage,
+      mismatchedReferences,
       timezone,
       standardWindowDays
     });

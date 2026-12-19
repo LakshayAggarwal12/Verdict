@@ -282,4 +282,34 @@ describe('Decision & Evidence Engine Acceptance Matrix (AT-001 to AT-015)', () =
     expect(res.result.decision).toBe('escalate');
     expect(res.result.reason_code).toBe(REASON_CODES.SOURCE_INTEGRITY_FAILURE);
   });
+
+  test('Evidence accuracy: includes only decisive policy rule and cites concrete facts in explanation', () => {
+    const quoted = 'The manager verbally confirmed a 30-day override.';
+    const res = evaluateScenario({
+      receivedAt: '2026-01-22T10:00:00Z',
+      claims: [
+        {
+          customerMessageId: '00000000-0000-0000-0000-000000000801',
+          claim_type: 'manager_approval',
+          subject: 'manager',
+          predicate: 'approved_refund_extension',
+          claimed_value: { approved: true, extension_days: 30 },
+          quoted_text: quoted,
+          confidence: 0.9
+        }
+      ]
+    });
+
+    expect(res.result.decision).toBe('reject');
+    const ruleEvidenceCodes = res.result.evidence_links
+      .filter((l) => l.evidenceCode.startsWith('P-'))
+      .map((l) => l.evidenceCode);
+    expect(ruleEvidenceCodes).toEqual(['P-105']);
+    expect(res.result.explanation).toContain('ORD-1');
+    expect(res.result.explanation).toContain('2026-01-01');
+    expect(res.result.explanation).toContain('21 calendar day(s)');
+    expect(res.result.explanation).toContain('P-105');
+    expect(res.result.explanation).toContain('E-101');
+    expect(res.result.explanation).toContain(quoted);
+  });
 });

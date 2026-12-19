@@ -219,6 +219,10 @@ export const evaluationsService = {
     }
   },
 
+  async listSuites(organizationId) {
+    return evaluationsRepository.listSuitesWithHistory(organizationId);
+  },
+
   async getRun(organizationId, runId) {
     const run = await evaluationsRepository.findRunById(runId, organizationId);
     if (!run) {

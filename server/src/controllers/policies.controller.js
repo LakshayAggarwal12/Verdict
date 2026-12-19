@@ -54,7 +54,7 @@ export const policiesController = {
 
   async publishVersion(req, res, next) {
     try {
-      const allowOverlap = Boolean(req.body?.allowOverlap);
+      const allowOverlap = Boolean(req.validatedBody?.allowOverlap);
       const published = await policiesService.publishVersion({
         organizationId: req.auth.organizationId,
         userId: req.auth.userId,

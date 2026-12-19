@@ -43,6 +43,15 @@ export const evaluationsController = {
     }
   },
 
+  async listSuites(req, res, next) {
+    try {
+      const result = await evaluationsService.listSuites(req.auth.organizationId);
+      res.status(200).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  },
+
   async getRun(req, res, next) {
     try {
       const result = await evaluationsService.getRun(

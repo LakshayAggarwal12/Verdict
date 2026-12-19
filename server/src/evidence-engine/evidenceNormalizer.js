@@ -227,6 +227,7 @@ export function buildNormalizedEvidence({
   exceptions = [],
   sourceChecks = [],
   extractedClaims = [],
+  mismatchedReferences = [],
   timezone = 'UTC',
   standardWindowDays = 14
 }) {
@@ -398,15 +399,33 @@ export function buildNormalizedEvidence({
   }
 
   // 6. Reconcile extracted claims against authoritative facts
+  const authorizationClaimTypes = new Set([
+    'manager_approval',
+    'exception_claim',
+    'agent_promise',
+    'verbal_confirmation',
+    'policy_waiver',
+    'special_permission'
+  ]);
+
   const reconciledClaims = extractedClaims.map((claim, index) => {
     let trustStatus = 'unverified';
-    if (claim.claim_type === 'manager_approval' || claim.claim_type === 'exception_claim') {
+    if (authorizationClaimTypes.has(claim.claim_type)) {
       if (exceptionEval.coversRequest) {
         trustStatus = 'verified';
       } else if (registerStatus.isComplete) {
         trustStatus = 'contradicted';
       } else {
         trustStatus = 'unverified';
+      }
+    } else if (claim.claim_type === 'refund_window_claim') {
+      if (
+        exceptionEval.coversRequest ||
+        (daysSincePurchase !== null && daysSincePurchase <= standardWindowDays)
+      ) {
+        trustStatus = 'verified';
+      } else if (daysSincePurchase !== null) {
+        trustStatus = 'contradicted';
       }
     }
 
@@ -417,7 +436,27 @@ export function buildNormalizedEvidence({
     };
   });
 
+  for (const mismatch of mismatchedReferences) {
+    reconciledClaims.push({
+      customerMessageId: mismatch.customerMessageId || messages[0]?.id || null,
+      claim_type: 'cross_customer_reference',
+      subject: 'transaction_reference',
+      predicate: 'belongs_to_case_customer',
+      claimed_value: {
+        referenced_id: mismatch.referencedId,
+        ownership_verified: false
+      },
+      quoted_text: mismatch.referencedId,
+      confidence: 1,
+      trustStatus: 'contradicted',
+      evidenceCode: `CL-${reconciledClaims.length + 1}`
+    });
+  }
+
   const hasConflict = transactionConflict || exceptionEval.hasConflict;
+  const conflictingExceptionRefs = exceptions
+    .filter((ex) => exceptionEval.conflictingIds.includes(ex.id))
+    .map((ex) => ex.source_record_ref);
 
   const normalizedFacts = {
     case: {
@@ -425,10 +464,14 @@ export function buildNormalizedEvidence({
       days_since_purchase: daysSincePurchase,
       purchase_at: purchaseAt,
       request_at: requestAt,
+      standard_window_days: standardWindowDays,
+      timezone,
       has_conflict: hasConflict
     },
     transaction: {
       exists: Boolean(primaryTx),
+      external_ref: primaryTx?.external_transaction_ref ?? null,
+      source_record_ref: primaryTx?.source_record_ref ?? null,
       status: primaryTx?.transaction_status ?? null,
       type: primaryTx?.transaction_type ?? null,
       amount_minor: primaryTx?.amount_minor ?? null,
@@ -436,7 +479,9 @@ export function buildNormalizedEvidence({
     },
     exception_register: {
       status: registerStatus.status,
-      is_complete: registerStatus.isComplete
+      is_complete: registerStatus.isComplete,
+      query_reference: registerStatus.latestCheck?.query_reference ?? null,
+      reason: registerStatus.reason
     },
     exception: {
       exists: exceptionEval.exists,
@@ -444,10 +489,16 @@ export function buildNormalizedEvidence({
       extension_days: exceptionEval.extensionDays,
       covers_request: exceptionEval.coversRequest,
       has_pending: exceptionEval.hasPending,
-      has_conflict: exceptionEval.hasConflict
+      has_conflict: exceptionEval.hasConflict,
+      source_record_ref:
+        exceptionEval.approvedEntry?.source_record_ref ?? exceptions[0]?.source_record_ref ?? null,
+      authorized_by_ref: exceptionEval.approvedEntry?.authorized_by_ref ?? null,
+      conflicting_refs: conflictingExceptionRefs
     },
     claims: {
-      has_unverified_reference: reconciledClaims.some((c) => c.trustStatus === 'unverified')
+      has_unverified_reference: reconciledClaims.some((c) => c.trustStatus === 'unverified'),
+      has_cross_customer_reference: mismatchedReferences.length > 0,
+      mismatched_references: mismatchedReferences.map((m) => m.referencedId)
     }
   };
 

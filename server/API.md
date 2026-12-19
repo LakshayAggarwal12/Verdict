@@ -158,6 +158,7 @@ OpenAPI 3.1 specification JSON: `GET /api/v1/openapi.json`.
 
 ## 7. Evaluations Endpoints (`/api/v1/evaluations`)
 
+- `GET /api/v1/evaluations/suites` (all roles) -> `200` `{ data: { suites, runs } }` listing tenant suites, case counts, and run history
 - `POST /api/v1/evaluations/suites` (`admin`, `analyst`): `{ name, description? }` -> `201`
 - `POST /api/v1/evaluations/suites/:suiteId/cases` (`admin`, `analyst`): `{ cases: [{ caseId, pairGroup?, expectedDecision, expectedReasonCode?, weight? }] }` -> `201`
 - `POST /api/v1/evaluations/suites/:suiteId/run` (`admin`, `analyst`, rate-limited) -> `200` `{ data: { run, results } }` with 100-point rubric score and paired-case summary

@@ -27,8 +27,8 @@ const envSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
   ALLOW_PUBLIC_REGISTER: z
     .enum(['true', 'false'])
-    .default('true')
-    .transform((v) => v === 'true'),
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
 
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   FRONTEND_URL: z.string().optional(),
@@ -130,7 +130,7 @@ export function loadEnv(overrides = {}) {
     jwtAccessExpiresIn: data.JWT_ACCESS_EXPIRES_IN,
     jwtRefreshExpiresIn: data.JWT_REFRESH_EXPIRES_IN,
     cookieSecure: data.COOKIE_SECURE ?? isProd,
-    allowPublicRegister: data.ALLOW_PUBLIC_REGISTER,
+    allowPublicRegister: data.ALLOW_PUBLIC_REGISTER ?? !isProd,
     allowedOrigins,
     llmProvider,
     llmApiKey,

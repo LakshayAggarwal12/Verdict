@@ -19,6 +19,57 @@ export const evaluationsRepository = {
     return rows[0] || null;
   },
 
+  async findSuiteByName(organizationId, name, client) {
+    const { rows } = await getDb(client).query(
+      `SELECT * FROM evaluation_suites WHERE organization_id = $1 AND name = $2 ORDER BY created_at ASC LIMIT 1`,
+      [organizationId, name]
+    );
+    return rows[0] || null;
+  },
+
+  async listSuitesWithHistory(organizationId, client) {
+    const db = getDb(client);
+    const { rows: suites } = await db.query(
+      `SELECT es.*,
+              COUNT(ec.id)::int AS case_count
+       FROM evaluation_suites es
+       LEFT JOIN evaluation_cases ec ON ec.suite_id = es.id
+       WHERE es.organization_id = $1
+       GROUP BY es.id
+       ORDER BY es.created_at DESC`,
+      [organizationId]
+    );
+
+    const { rows: runs } = await db.query(
+      `SELECT er.*, es.name AS suite_name
+       FROM evaluation_runs er
+       JOIN evaluation_suites es ON es.id = er.suite_id
+       WHERE es.organization_id = $1
+       ORDER BY er.started_at DESC
+       LIMIT 50`,
+      [organizationId]
+    );
+
+    const runsBySuite = new Map();
+    for (const run of runs) {
+      if (!runsBySuite.has(run.suite_id)) runsBySuite.set(run.suite_id, []);
+      runsBySuite.get(run.suite_id).push(run);
+    }
+
+    return {
+      suites: suites.map((s) => {
+        const suiteRuns = runsBySuite.get(s.id) || [];
+        return {
+          ...s,
+          caseCount: s.case_count,
+          latestRun: suiteRuns[0] || null,
+          runs: suiteRuns
+        };
+      }),
+      runs
+    };
+  },
+
   async addCaseToSuite(
     { suiteId, caseId, pairGroup = null, expectedDecision, expectedReasonCode = null, weight = 1 },
     client

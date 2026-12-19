@@ -3,8 +3,10 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
+import { AuthorizationError } from './utils/errors.js';
 import { attachRequestId, httpLogger } from './middleware/requestContext.middleware.js';
 import { generalRateLimiter } from './middleware/rateLimiter.middleware.js';
+import { requireCsrfProtection } from './middleware/csrf.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.middleware.js';
 import { authRouter } from './routes/auth.routes.js';
 import { casesRouter } from './routes/cases.routes.js';
@@ -31,11 +33,11 @@ export function createApp() {
         if (env.allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(new Error('Not allowed by CORS'));
+        return callback(new AuthorizationError('Not allowed by CORS.'));
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id']
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id', 'X-CSRF-Token']
     })
   );
 
@@ -43,6 +45,7 @@ export function createApp() {
   app.use(cookieParser());
   app.use(httpLogger);
   app.use(generalRateLimiter);
+  app.use('/api/v1', requireCsrfProtection);
 
   // Root operational endpoints (e.g. Render health check on /health)
   app.get('/health', operationalController.health);

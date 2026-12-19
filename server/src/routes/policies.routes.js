@@ -8,7 +8,8 @@ import {
   createPolicyVersionSchema,
   listPoliciesQuerySchema,
   policyIdParamSchema,
-  policyVersionParamSchema
+  policyVersionParamSchema,
+  publishPolicyVersionSchema
 } from '../validators/policies.validator.js';
 
 export const policiesRouter = Router();
@@ -42,7 +43,7 @@ policiesRouter.post(
 policiesRouter.post(
   '/:policyId/versions/:versionId/publish',
   requireCapability('publish_policy'),
-  validate({ params: policyVersionParamSchema }),
+  validate({ params: policyVersionParamSchema, body: publishPolicyVersionSchema }),
   policiesController.publishVersion
 );
 policiesRouter.get(

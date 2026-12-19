@@ -15,13 +15,6 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshSession = useCallback(async () => {
-    const hasToken = Boolean(tokenStorage.getAccessToken() || tokenStorage.getRefreshToken());
-    if (!hasToken) {
-      setSession(null);
-      setLoading(false);
-      return null;
-    }
-
     try {
       const me = await authService.me();
       setSession(me);

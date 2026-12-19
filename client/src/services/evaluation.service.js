@@ -1,6 +1,11 @@
 import { api } from './api.js';
 
 export const evaluationService = {
+  async listSuites() {
+    const { data } = await api.get('/evaluations/suites');
+    return data.data;
+  },
+
   async createSuite(payload) {
     const { data } = await api.post('/evaluations/suites', payload);
     return data.data;

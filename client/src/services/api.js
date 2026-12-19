@@ -9,19 +9,46 @@ export const API_ORIGIN = RAW_API_URL.endsWith('/api/v1')
   : RAW_API_URL;
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
-const ACCESS_TOKEN_KEY = 'verdict_access_token';
-const REFRESH_TOKEN_KEY = 'verdict_refresh_token';
+const LEGACY_ACCESS_TOKEN_KEY = 'verdict_access_token';
+const LEGACY_REFRESH_TOKEN_KEY = 'verdict_refresh_token';
+const STATE_CHANGING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+
+let inMemoryAccessToken = null;
+let inMemoryCsrfToken = null;
+
+function clearLegacyBrowserTokens() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+      window.localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted browser contexts
+  }
+}
+
+function readCookie(name) {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+clearLegacyBrowserTokens();
 
 export const tokenStorage = {
-  getAccessToken: () => localStorage.getItem(ACCESS_TOKEN_KEY),
-  getRefreshToken: () => localStorage.getItem(REFRESH_TOKEN_KEY),
-  setTokens: ({ accessToken, refreshToken }) => {
-    if (accessToken) localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  getAccessToken: () => inMemoryAccessToken,
+  getRefreshToken: () => null,
+  getCsrfToken: () => inMemoryCsrfToken || readCookie('verdict_csrf_token'),
+  setTokens: ({ accessToken, csrfToken } = {}) => {
+    if (accessToken) inMemoryAccessToken = accessToken;
+    if (csrfToken) inMemoryCsrfToken = csrfToken;
+    clearLegacyBrowserTokens();
   },
   clear: () => {
-    localStorage.removeItem(ACCESS_TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    inMemoryAccessToken = null;
+    inMemoryCsrfToken = null;
+    clearLegacyBrowserTokens();
   }
 };
 
@@ -72,10 +99,40 @@ export function setOnSessionExpired(cb) {
   onSessionExpiredCallback = cb;
 }
 
-api.interceptors.request.use((config) => {
+let csrfPromise = null;
+export async function ensureCsrfToken() {
+  const existing = tokenStorage.getCsrfToken();
+  if (existing) return existing;
+  if (!csrfPromise) {
+    csrfPromise = axios
+      .get(`${API_BASE_URL}/auth/csrf`, { withCredentials: true })
+      .then((res) => {
+        const token = res.data?.data?.csrfToken || null;
+        if (token) {
+          tokenStorage.setTokens({ csrfToken: token });
+        }
+        return token;
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+}
+
+api.interceptors.request.use(async (config) => {
   const token = tokenStorage.getAccessToken();
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  const method = String(config.method || 'get').toLowerCase();
+  if (STATE_CHANGING_METHODS.has(method)) {
+    const csrfToken = tokenStorage.getCsrfToken() || (await ensureCsrfToken());
+    if (csrfToken) {
+      config.headers['X-CSRF-Token'] = csrfToken;
+    }
   }
   return config;
 });
@@ -92,18 +149,23 @@ api.interceptors.response.use(
     const isAuthRoute =
       url.includes('/auth/login') ||
       url.includes('/auth/register') ||
-      url.includes('/auth/refresh');
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/logout');
 
     if (status === 401 && !originalRequest?._retry && !isAuthRoute) {
       originalRequest._retry = true;
-      const storedRefreshToken = tokenStorage.getRefreshToken();
 
       if (!refreshPromise) {
-        refreshPromise = axios
-          .post(
-            `${API_BASE_URL}/auth/refresh`,
-            storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
-            { withCredentials: true }
+        refreshPromise = ensureCsrfToken()
+          .then((csrfToken) =>
+            axios.post(
+              `${API_BASE_URL}/auth/refresh`,
+              {},
+              {
+                withCredentials: true,
+                headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {}
+              }
+            )
           )
           .then((res) => {
             const tokens = res.data?.data;

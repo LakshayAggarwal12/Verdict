@@ -11,16 +11,10 @@ import { EmptyState } from '../../components/common/EmptyState.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 
 export function EvaluationsPage() {
-  const { session, can } = useAuth();
-  const storageKey = `verdict_eval_history_${session?.organizationId || 'default'}`;
+  const { can } = useAuth();
 
-  const [savedHistory, setSavedHistory] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) || '{"suites":[],"runs":[]}');
-    } catch {
-      return { suites: [], runs: [] };
-    }
-  });
+  const [suites, setSuites] = useState([]);
+  const [recentRuns, setRecentRuns] = useState([]);
 
   const [cases, setCases] = useState([]);
   const [suiteForm, setSuiteForm] = useState({ name: '', description: '' });
@@ -39,7 +33,27 @@ export function EvaluationsPage() {
   const [error, setError] = useState(null);
   const [banner, setBanner] = useState(null);
 
+  const loadSuites = async ({ loadLatestRun = false } = {}) => {
+    try {
+      const data = await evaluationService.listSuites();
+      const fetchedSuites = data.suites || [];
+      const fetchedRuns = data.runs || [];
+      setSuites(fetchedSuites);
+      setRecentRuns(fetchedRuns);
+      setSelectedSuiteId((prev) => prev || fetchedSuites[0]?.id || '');
+
+      if (loadLatestRun && fetchedRuns[0]?.id) {
+        setLookupRunId(fetchedRuns[0].id);
+        const latest = await evaluationService.getRun(fetchedRuns[0].id);
+        setRunData(latest);
+      }
+    } catch (err) {
+      setError(err);
+    }
+  };
+
   useEffect(() => {
+    loadSuites({ loadLatestRun: true });
     caseService
       .list({ page: 1, pageSize: 100 })
       .then((res) => {
@@ -52,14 +66,6 @@ export function EvaluationsPage() {
       .catch(() => { });
   }, []);
 
-  const persistHistory = (updater) => {
-    setSavedHistory((prev) => {
-      const next = updater(prev);
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      return next;
-    });
-  };
-
   const handleCreateSuite = async (e) => {
     e.preventDefault();
     setError(null);
@@ -70,11 +76,8 @@ export function EvaluationsPage() {
         ...(suiteForm.description.trim() ? { description: suiteForm.description.trim() } : {})
       });
       setSelectedSuiteId(suite.id);
-      persistHistory((p) => ({
-        ...p,
-        suites: [{ id: suite.id, name: suite.name, createdAt: suite.created_at }, ...p.suites].slice(0, 20)
-      }));
       setSuiteForm({ name: '', description: '' });
+      await loadSuites();
       setBanner({ variant: 'success', message: `Evaluation suite created (${suite.id}).` });
     } catch (err) {
       setError(err);
@@ -98,6 +101,7 @@ export function EvaluationsPage() {
           weight: Number(caseBinding.weight) || 1
         }
       ]);
+      await loadSuites();
       setBanner({ variant: 'success', message: 'Case added to evaluation suite.' });
     } catch (err) {
       setError(err);
@@ -114,10 +118,7 @@ export function EvaluationsPage() {
       const res = await evaluationService.runSuite(selectedSuiteId);
       setRunData(res);
       setLookupRunId(res.run.id);
-      persistHistory((p) => ({
-        ...p,
-        runs: [{ id: res.run.id, suiteId: selectedSuiteId, startedAt: res.run.started_at }, ...p.runs].slice(0, 20)
-      }));
+      await loadSuites();
       setBanner({
         variant: 'success',
         message: `Suite run completed: ${res.run.summary?.overallRubricScore ?? 0}/100 rubric score.`
@@ -206,16 +207,16 @@ export function EvaluationsPage() {
                     placeholder="Suite UUID"
                     className="flex-1 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 font-mono text-[11px]"
                   />
-                  {savedHistory.suites.length > 0 && (
+                  {suites.length > 0 && (
                     <select
                       value={selectedSuiteId}
                       onChange={(e) => setSelectedSuiteId(e.target.value)}
-                      className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-xs max-w-[160px]"
+                      className="rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-1.5 text-xs max-w-[200px]"
                     >
-                      <option value="">Recent suites...</option>
-                      {savedHistory.suites.map((s) => (
+                      <option value="">Select suite...</option>
+                      {suites.map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.name}
+                          {s.name} ({s.caseCount ?? 0} cases)
                         </option>
                       ))}
                     </select>
@@ -340,11 +341,11 @@ export function EvaluationsPage() {
             </button>
           </div>
 
-          {savedHistory.runs.length > 0 && (
+          {recentRuns.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[11px] font-medium text-slate-500">Recent Runs (this browser):</p>
+              <p className="text-[11px] font-medium text-slate-500">Recent Suite Runs (organization):</p>
               <div className="flex flex-wrap gap-1.5">
-                {savedHistory.runs.slice(0, 6).map((r) => (
+                {recentRuns.slice(0, 6).map((r) => (
                   <button
                     key={r.id}
                     type="button"
@@ -354,6 +355,7 @@ export function EvaluationsPage() {
                     }}
                     className="rounded border border-slate-200 dark:border-zinc-800 px-2 py-1 font-mono text-[10px] hover:bg-slate-50 dark:hover:bg-zinc-800"
                   >
+                    {r.suite_name ? `${r.suite_name.slice(0, 14)} · ` : ''}
                     {r.id.slice(0, 8)}…
                   </button>
                 ))}
