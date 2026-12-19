@@ -166,4 +166,4 @@ npm run build
 
 - Never commit `.env` files or API keys (`GROQ_API_KEY`, `GEMINI_API_KEY`, `JWT_*`, `DATABASE_URL`).
 - Never place backend secrets in `client/.env` or `VITE_*` variables.
-- All tenant isolation, RBAC authorization, and deterministic policy rules are enforced server-side.
+- All tenant isolation, RBAC authorization, and deterministic policy rules are enforced server-side. 
