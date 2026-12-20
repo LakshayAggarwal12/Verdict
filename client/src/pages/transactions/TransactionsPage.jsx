@@ -6,6 +6,7 @@ import { formatCurrencyMinor, formatDateTime } from '../../utils/formatters.js';
 import { Alert } from '../../components/common/Alert.jsx';
 import { VerificationBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 import { Modal } from '../../components/common/Modal.jsx';
 import { Pagination } from '../../components/common/Pagination.jsx';
@@ -104,10 +105,14 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-tour="transactions-header" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Transaction Records
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <span>Transaction Records</span>
+            <HelpTip
+              label="Authoritative Ledger & Idempotency"
+              text="Transactions are matched strictly by customer ownership during refund evaluation. Re-importing identical sourceSystem + sourceRecordRef entries skips duplicates automatically."
+            />
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
             Authoritative order and payment records with SHA-256 integrity fingerprints.
@@ -136,6 +141,7 @@ export function TransactionsPage() {
       )}
 
       <form
+        data-tour="transactions-filters"
         onSubmit={handleSearch}
         className="grid gap-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:grid-cols-4"
       >

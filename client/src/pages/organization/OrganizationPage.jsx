@@ -40,7 +40,7 @@ export function OrganizationPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-tour="org-page-header">
         <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
           Organization & Team
         </h1>
@@ -51,7 +51,7 @@ export function OrganizationPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Organization Profile */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
+        <div data-tour="org-profile" className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-indigo-500" />
             <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">

@@ -1,6 +1,6 @@
-# VERDICT — Complete Prompts & Output Summary
+# VERDICT - Complete Prompts & Output Summary
 
-Chronological log containing the **complete verbatim prompts** provided in this session alongside a concise summary of each output and verification result.
+Chronological log containing the **complete verbatim task prompts** provided in this session alongside a concise summary of each output and verification result. Informational/Q&A and standalone `continue` messages were removed, with continuation outcomes merged into their parent task prompts.
 
 ---
 
@@ -766,18 +766,7 @@ Be precise about what has actually been implemented and tested.
 ````
 
 ### Output Summary
-- Read all three specification documents (`VERDICT-Backend-Architecture-Database-API.md`, `VERDICT-PRD.md`, `VERDICT-SRS.md`), initialized `server/package.json` (ES Modules), `server/.env.example`, `server/jest.config.js`, `src/config/`, `src/constants/`, `src/utils/`, and began `npm install`.
-
----
-
-## Prompt 2
-
-### Complete User Prompt
-````text
-continue
-````
-
-### Output Summary
+- Read all three specification documents (`VERDICT-Backend-Architecture-Database-API.md`, `VERDICT-PRD.md`, `VERDICT-SRS.md`), initialized `server/package.json` (ES Modules), `server/.env.example`, `server/jest.config.js`, `src/config/`, `src/constants/`, and `src/utils/`.
 - Completed full `server/` backend implementation:
   - **Migrations & Triggers:** `1760000000000_initial_schema.js` (22 core tables + `refresh_tokens`, `review_notes`, `idempotency_keys`) and `1760000001000_immutability_triggers.js` (triggers on `audit_events`, `customer_messages`, `policy_versions`, and `decisions`).
   - **Seeds:** `seeds/seed.js` (`Northstar Commerce`, 5 RBAC users, `REFUND_POLICY`, `ORD-501`/`ORD-502`, paired `CASE-101`/`CASE-102`, and baseline evaluation suite).
@@ -786,7 +775,7 @@ continue
 
 ---
 
-## Prompt 3
+## Prompt 2
 
 ### Complete User Prompt
 ````markdown
@@ -822,39 +811,7 @@ Prioritize a stable, secure dependency tree without breaking existing VERDICT fu
 
 ---
 
-## Prompt 4
-
-### Complete User Prompt
-````markdown
-I've completed the following setup:
-
-1. Added the PostgreSQL connection string to `.env`.
-2. Generated both required secrets.
-3. Resolved the reported security vulnerability.
-
-Before proceeding, I want to understand the purpose of `test-db`.
-
-**Why do we need a separate `test-db`? Is it actually necessary for this project?**
-
-Please investigate the existing project configuration and explain:
-
-- What exactly is `test-db` used for?
-- Is it required for running the application locally or in production?
-- Is it only needed for automated tests?
-- Can we use our existing PostgreSQL database instead?
-- What would break if we removed the `test-db` configuration?
-- What is the recommended approach for this project's current architecture?
-
-Do not make any changes yet. First, inspect the codebase and explain the reasoning behind the recommendation. 
-````
-
-### Output Summary
-- Inspected `server/src/config/env.js`, `server/.env.example`, and `server/tests/integration/api.integration.test.js` without making changes.
-- Explained that `TEST_DATABASE_URL` is optional and used only when `NODE_ENV=test` for database integration tests, is not used in development, production, or unit tests, and prevents integration tests from polluting Neon/demo databases with immutable test audit logs and messages.
-
----
-
-## Prompt 5
+## Prompt 3
 
 ### Complete User Prompt
 ````markdown
@@ -888,50 +845,14 @@ Finally, rerun `npm run test:integration` and report the results.
 ````
 
 ### Output Summary
-- Connected to local `TEST_DATABASE_URL` (`localhost:5433/verdict`), confirmed `Tables: []` and missing `pgmigrations`, and started diagnosing the `500` error on `/api/v1/auth/register`.
-
----
-
-## Prompt 6
-
-### Complete User Prompt
-````text
-continue
-````
-
-### Output Summary
-- Confirmed `POST /api/v1/auth/register` failed with PostgreSQL `42P01` (`relation "organizations" does not exist`) because local `TEST_DATABASE_URL` had no tables yet.
+- Connected to local `TEST_DATABASE_URL` (`localhost:5433/verdict`), confirmed `POST /api/v1/auth/register` failed with PostgreSQL `42P01` (`relation "organizations" does not exist`) because local `TEST_DATABASE_URL` had no tables yet.
 - Executed `npx node-pg-migrate up -m migrations -d TEST_DATABASE_URL` against local PostgreSQL only (leaving Neon untouched), verifying 26 tables, 303 constraints, 64 indexes, and all immutability triggers.
 - Added `migrate:test` and `migrate:test:down` scripts in `server/package.json`, blocked remote `DATABASE_URL` fallback in `NODE_ENV=test` inside `server/src/config/env.js`, and enforced admin-only check for authenticated user registration in `auth.service.js`.
 - **Verification:** `npm run test:integration` passed 6/6 tests; `npm run test:unit` passed 23/23 tests.
 
 ---
 
-## Prompt 7
-
-### Complete User Prompt
-````text
-tell me how i need to setup .env for groq and gemini api key, like just paste the keys or need to change llm provider too
-````
-
-### Output Summary
-- Explained from `server/src/config/env.js` and `server/src/ai/claimExtractor.js` that `LLM_PROVIDER` must be changed to `groq` or `gemini` in addition to pasting `GROQ_API_KEY` / `GEMINI_API_KEY` (because `LLM_PROVIDER=none` disables external calls and uses the deterministic extractor), and noted default models (`llama-3.3-70b-versatile` and `gemini-2.0-flash`).
-
----
-
-## Prompt 8
-
-### Complete User Prompt
-````text
-i have given database uri, groq key, generated jwts now what else needed for production ?
-````
-
-### Output Summary
-- Listed the remaining Render + Neon production checklist: `NODE_ENV=production`, `LLM_PROVIDER=groq`, exact Vercel `CLIENT_ORIGIN` / `FRONTEND_URL` for CORS, `DATABASE_SSL=auto`, `DATABASE_POOL_MAX=5`, `LOG_LEVEL=info`, omitting `TEST_DATABASE_URL` from Render, Render build/start/health-check configuration, and keeping `.env` out of Git.
-
----
-
-## Prompt 9
+## Prompt 4
 
 ### Complete User Prompt
 ````text
@@ -944,19 +865,7 @@ yeah create a .gitignore file too in server folder and also i had created a buck
 
 ---
 
-## Prompt 10
-
-### Complete User Prompt
-````text
-what are we using for file uploads ?
-````
-
-### Output Summary
-- Clarified that no multipart upload middleware or storage SDK is currently installed in `server/`, as the MVP stores policy text, customer messages, and JSON records directly in PostgreSQL per the Render Free ephemeral-disk constraint, and outlined memory-buffer + external bucket adapter options if uploads are added later.
-
----
-
-## Prompt 11
+## Prompt 5
 
 ### Complete User Prompt
 ````markdown
@@ -1465,23 +1374,12 @@ The frontend must be a functional interface to the existing backend, not an inde
 
 ### Output Summary
 - Audited `server/API.md` against `server/src/routes/*.routes.js` (confirming full endpoint parity) and built the `client/` React 19 + Vite 6 + Tailwind CSS v4 application (`AuthContext`, `ThemeContext`, Axios `api.js` with refresh-token retry, `ProtectedRoute`, `AppShell`, `LandingPage`, `RegisterPage`, `LoginPage`, `DashboardPage`, `CasesListPage`, `CaseDetailPage`, `PoliciesListPage`, `PolicyDetailPage`, `TransactionsPage`, `ExceptionsPage`, `ReviewsPage`, `EvaluationsPage`, `OrganizationPage`, `SettingsPage`, `.env.example`, `vercel.json`).
-- Built production bundle (`npm run build` passed, 0 secret leaks) and started local backend (`4000`) + Vite (`5173`) for browser verification; Chrome DevTools MCP could not attach because `DevToolsActivePort` was inactive, so a live HTTP E2E flow was executed directly against the running backend + PostgreSQL + Groq + Vite servers.
+- Started local backend (`4000`) + Vite (`5173`) and executed live HTTP E2E flows against PostgreSQL + Groq (Chrome DevTools MCP was unavailable because `DevToolsActivePort` was inactive).
+- **Verification:** Verified the final `client/` file tree and production Vite build (`✓ 2124 modules transformed`, `✓ built in 3.49s`, 0 secret leaks), and delivered the full frontend report distinguishing between verified E2E flows, unverified interactive Chrome clicks, and missing backend list endpoints (`GET /users`, `GET /evaluations/suites`, `GET /evaluations/runs`).
 
 ---
 
-## Prompt 12
-
-### Complete User Prompt
-````text
-continue
-````
-
-### Output Summary
-- Verified the final `client/` file tree and production Vite build (`✓ 2124 modules transformed`, `✓ built in 3.49s`), and delivered the full frontend report distinguishing between verified E2E flows, unverified interactive Chrome UI clicks, and missing backend list endpoints (`GET /users`, `GET /evaluations/suites`, `GET /evaluations/runs`).
-
----
-
-## Prompt 13
+## Prompt 6
 
 ### Complete User Prompt
 ````text
@@ -1493,19 +1391,7 @@ close the ports u ran
 
 ---
 
-## Prompt 14
-
-### Complete User Prompt
-````text
-what terminal commands are required to test locally
-````
-
-### Output Summary
-- Provided exact PowerShell commands for running backend unit tests (`npm run test:unit`), local test DB migrations (`npm run migrate:test`), integration tests (`npm run test:integration`), full backend suite (`npm test`), local dev servers (`server` on `4000`, `client` on `5173`), frontend build (`npm run build`), and `npm audit --omit=dev`.
-
----
-
-## Prompt 15
+## Prompt 7
 
 ### Complete User Prompt
 ````text
@@ -1517,7 +1403,7 @@ create a readme for the overall project and then give me a deployment guide for 
 
 ---
 
-## Prompt 16
+## Prompt 8
 
 ### Complete User Prompt
 ````text
@@ -1529,7 +1415,7 @@ also create a prompts.md file that includes all the prompts in this chat i provi
 
 ---
 
-## Prompt 17
+## Prompt 9
 
 ### Complete User Prompt
 ````text
@@ -1538,3 +1424,380 @@ write my complete prompt there not just summary of prompt
 
 ### Output Summary
 - Updated `prompts.md` so every user prompt from this session appears in full verbatim alongside its output summary.
+
+---
+
+## Prompt 10
+
+### Complete User Prompt
+````markdown
+Act as a senior frontend engineer and product UX designer.
+
+I want you to improve the usability and feature discoverability of my existing application, VERDICT, by implementing a comprehensive interactive onboarding experience and an easily accessible platform guide.
+
+IMPORTANT: I have deliberately reverted the previous frontend redesign. I am satisfied with the existing interface and DO NOT want another redesign.
+
+Your task is to enhance the existing frontend without changing its overall visual identity, layout or established design language.
+
+## 1. Understand the Existing Application
+
+Before implementation:
+
+1. Inspect the complete frontend codebase.
+2. Understand all existing routes and navigation elements.
+3. Identify all existing pages, tabs, buttons and workflows.
+4. Understand the different user roles and their permissions.
+5. Inspect the actual functionality of every section.
+6. Understand the application's refund decision workflow.
+7. Identify where AI is integrated and how deterministic policy evaluation works.
+
+Do not invent features or explain functionality that does not exist.
+
+Use the existing implementation as the source of truth.
+
+## 2. First-Login Interactive Tour
+
+Implement an interactive guided tour that automatically appears when a user logs into the platform for the first time.
+
+### Welcome Screen
+
+After the first successful login, display a welcome dialog:
+
+"Welcome to VERDICT"
+
+"Your workspace for evidence-grounded refund decisions."
+
+Briefly explain that the tour will introduce the platform, its features and the complete refund decision workflow.
+
+Provide two buttons:
+
+- Start Guided Tour
+- Explore on My Own
+
+The user must be able to skip the tour.
+
+### Tour Implementation
+
+Implement a genuine interactive product tour using an appropriate lightweight library or custom implementation.
+
+The tour must:
+
+- Highlight actual interface elements.
+- Display contextual explanations.
+- Show current step and total steps.
+- Include Next and Previous buttons.
+- Include a Skip Tour option.
+- Include a Finish button.
+- Scroll to elements when necessary.
+- Navigate between application pages when necessary.
+- Work with the existing sidebar and navigation.
+- Support different screen sizes.
+- Avoid highlighting incorrect or invisible elements.
+
+Use the actual application interface, not screenshots or static demonstrations.
+
+## 3. Tour Content
+
+Create a logical walkthrough covering the actual application functionality.
+
+Suggested sequence:
+
+### Step 1: Welcome to Verdict
+Explain what Verdict does and the problem it solves.
+
+### Step 2: Organization and Workspace
+Explain organization management, workspace context and the user's role.
+
+### Step 3: Dashboard
+Explain the important metrics, activities and available quick actions.
+
+### Step 4: Policy Library
+Explain how refund policies are created, managed, versioned and published.
+
+### Step 5: Transactions
+Explain transaction records, importing and their relationship with refund cases.
+
+### Step 6: Exceptions
+Explain how valid exceptions are registered and considered during evaluation.
+
+### Step 7: Refund Cases
+Explain how refund cases are created, managed and evaluated.
+
+### Step 8: AI Integration
+Explain how AI extracts structured information from customer claims.
+
+Clearly distinguish AI-based extraction from deterministic policy evaluation.
+
+### Step 9: Decision Engine
+Explain how policy rules and verified evidence determine the final outcome.
+
+Introduce the four actual outcomes:
+
+- APPROVE
+- REJECT
+- REQUEST_INFO
+- ESCALATE
+
+### Step 10: Human Reviews
+Explain how escalated cases are reviewed and handled by authorised users.
+
+### Step 11: Decision Evidence and Auditability
+Explain how users can inspect decision rationale, evidence references, policy versions and available audit information.
+
+### Step 12: Evaluation Suites
+Explain how the evaluation functionality works and why it is useful.
+
+Adapt this sequence to the actual implementation. If a feature does not exist or is unavailable to a particular role, handle it appropriately.
+
+## 4. Permanent Replay Tour Button
+
+Users must be able to restart the tour whenever they want.
+
+Add a clearly accessible option called:
+
+"Take a Product Tour"
+
+Place it in an appropriate existing location, preferably:
+
+- Help menu in the top navigation, or
+- User profile menu, or
+- A dedicated help section.
+
+Do not overcrowd the existing navigation.
+
+Clicking this option should restart the complete guided tour.
+
+Also provide a way to restart the tour from the beginning even if the user previously completed it.
+
+## 5. Create a Dedicated Feature Explorer / Product Guide
+
+Introduce a dedicated section called "Product Guide" or "Explore Verdict".
+
+This should be permanently accessible through the existing navigation or Help menu.
+
+Its purpose is to help users and project evaluators understand every available feature independently.
+
+### Product Guide Layout
+
+Create an organised interface containing:
+
+- Feature name.
+- Feature description.
+- Purpose and significance.
+- How the feature works.
+- How to test it.
+- Expected result.
+- Direct navigation button.
+
+Organise the content into logical categories:
+
+1. Getting Started
+2. Organization Management
+3. Policy Management
+4. Transaction Management
+5. Exception Management
+6. Refund Case Management
+7. AI and Decision Engine
+8. Human Reviews
+9. Audit and Decision Evidence
+10. Evaluation and Testing
+
+Each guide entry should explain the actual feature rather than providing generic descriptions.
+
+## 6. Examiner-Friendly Testing Instructions
+
+This is particularly important.
+
+Someone examining Verdict should be able to test its functionality without needing me to explain the application personally.
+
+For every major feature, provide practical testing instructions.
+
+Example:
+
+FEATURE: Create a Refund Policy
+
+Purpose:
+Explain why policies are important in determining refund eligibility.
+
+How to test:
+1. Open the Policy Library.
+2. Select the policy creation option.
+3. Enter the required policy information.
+4. Configure the available rules.
+5. Save and publish the policy if permitted.
+
+Expected result:
+Explain what should happen after successful creation and publication.
+
+Navigation:
+Provide a button that opens the actual Policy Library.
+
+Repeat this approach for every major feature.
+
+Instructions must reflect actual UI fields, permissions and backend behaviour.
+
+Do not create fake testing workflows.
+
+## 7. Testing Progress
+
+Introduce a simple progress-tracking mechanism in the Product Guide.
+
+Users should be able to:
+
+- See the total number of guide sections.
+- Identify completed and incomplete sections.
+- Resume where they left off.
+- Revisit previously completed sections.
+- Reset their guide progress if desired.
+
+Do not mark a feature as tested merely because its page was opened.
+
+Where practical, distinguish between:
+
+- Viewed
+- Tested
+- Completed
+
+Persist progress appropriately.
+
+Use existing authentication and user identity mechanisms.
+
+Avoid unnecessary backend changes. Prefer existing persistence capabilities or local storage where appropriate, while ensuring progress is scoped correctly to the logged-in user.
+
+## 8. Role-Based Tour Experience
+
+Understand the application's existing user roles.
+
+The tour must adapt to the permissions of the logged-in user.
+
+Requirements:
+
+- Do not highlight inaccessible actions.
+- Do not direct users to pages they cannot access.
+- Explain role-specific capabilities.
+- Avoid suggesting that every user can perform administrative operations.
+
+If different roles have substantially different workflows, provide appropriate role-specific tour steps.
+
+Do not change backend authorization.
+
+## 9. Improve Feature Accessibility
+
+Without redesigning the existing UI, improve how users discover functionality.
+
+Consider:
+
+- Contextual help icons near complex features.
+- Helpful tooltips.
+- Clear section descriptions.
+- Better empty-state explanations.
+- Helpful navigation shortcuts.
+- Links between related features.
+- Clear action labels.
+- Consistent terminology.
+
+For example, an empty Refund Cases page should explain how to create the first case and where the user should go next.
+
+Avoid unnecessary decorative elements.
+
+## 10. Design and UX Requirements
+
+Preserve the existing Verdict visual identity.
+
+The onboarding experience must look like a native part of the application.
+
+Follow the existing:
+
+- Colour palette.
+- Typography.
+- Component styling.
+- Border radius.
+- Button styles.
+- Light and dark themes, if supported.
+
+Ensure:
+
+- Proper contrast.
+- Responsive dialogs.
+- Smooth transitions.
+- Accessible keyboard navigation.
+- Escape key handling where appropriate.
+- Visible focus states.
+- No unnecessary animations.
+
+Do not introduce a completely new colour palette.
+
+## 11. Persistence and Behaviour
+
+Implement reliable onboarding state management.
+
+Expected behaviour:
+
+- First successful login: Show the welcome screen.
+- User starts tour: Begin the walkthrough.
+- User skips tour: Close it and record the appropriate onboarding state.
+- User completes tour: Record completion.
+- Subsequent logins: Do not automatically show the tour again.
+- User selects Replay Tour: Restart the walkthrough.
+- User selects Product Guide: Open the feature explorer independently.
+
+Handle logout and multiple user accounts correctly.
+
+Do not show the onboarding screen on every page refresh.
+
+## 12. Technical and Functional Requirements
+
+- Continue using the existing frontend stack.
+- Reuse existing dependencies.
+- Avoid unnecessary libraries.
+- Create reusable onboarding components.
+- Keep tour configuration maintainable.
+- Preserve all existing API integrations.
+- Preserve authentication and authorization.
+- Preserve all existing business logic.
+- Do not change backend API contracts.
+- Do not replace real functionality with mock data.
+- Do not remove existing features.
+
+Keep the existing application fully functional.
+
+## 13. Testing
+
+After implementation, verify:
+
+1. First-login welcome screen.
+2. Automatic tour initiation.
+3. Skip functionality.
+4. Next and Previous navigation.
+5. Tour completion.
+6. Persistence across refreshes.
+7. Persistence across subsequent logins.
+8. Replay Tour functionality.
+9. Product Guide navigation.
+10. Guide progress tracking.
+11. Role-specific visibility.
+12. Light and dark theme compatibility.
+13. Mobile and tablet responsiveness.
+14. No broken existing routes.
+15. No console errors.
+
+Test the actual implementation rather than assuming it works.
+
+## FINAL OBJECTIVE
+
+The result should be an application that is easy to understand and explore, even for someone who has never used Verdict before.
+
+A first-time user should receive a guided introduction.
+
+A returning user should be able to restart the tour whenever needed.
+
+An examiner should be able to independently explore every major feature, understand its purpose and follow practical instructions to test it.
+
+Most importantly, achieve this without unnecessarily changing the existing frontend design or breaking any existing functionality.
+
+Implement the actual changes directly in the project. Do not deliver just a proposal or screenshots.
+````
+
+### Output Summary
+- Implemented interactive user-scoped onboarding (`OnboardingContext.jsx`), the role-adapted 12-step spotlight tour and "Welcome to VERDICT" dialog (`ProductOnboarding.jsx`, `onboardingConfig.js`), the `/app/guide` examiner-friendly Product Guide with distinct `Viewed`/`Tested`/`Completed` progress tracking, resume/reset controls, and category/status filters (`ProductGuidePage.jsx`), a permanent **Help** header dropdown with **"Take a Product Tour"** and **Product Guide** (`AppShell.jsx`, `App.jsx`), and non-intrusive `HelpTip` contextual tooltips and improved empty-state workflow shortcuts across existing pages—preserving VERDICT's Tailwind CSS v4 light/dark design language and backend contracts.
+- **Verification:** `npm run build` in `client/` passed cleanly (`2129 modules transformed`, `✓ built in 4.88s`), and Node module validation confirmed all 5 roles (`admin`, `policy_manager`, `reviewer`, `analyst`, `viewer`) generate 12 valid steps and all 10 Product Guide sections match `ROLE_CAPABILITIES`. Live Chrome click-through E2E was blocked because Chrome remote debugging (`DevToolsActivePort`) was unavailable on the machine.

@@ -8,6 +8,7 @@ import { formatDateTime } from '../../utils/formatters.js';
 import { Alert } from '../../components/common/Alert.jsx';
 import { DecisionBadge, VerificationBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 
 export function EvaluationsPage() {
@@ -146,9 +147,13 @@ export function EvaluationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-          Evaluation Suites & 100-Point Rubric
+      <div data-tour="evaluations-header">
+        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+          <span>Evaluation Suites & 100-Point Rubric</span>
+          <HelpTip
+            label="100-Point Paired Rubric"
+            text="Measures Decision Accuracy (40), Misleading-Claim Resistance (20), Relevant Evidence (15), Uncertainty Handling (15), and Schema Reliability (10) across paired cases."
+          />
         </h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
           Run paired and adversarial cases to verify deterministic accuracy, misleading-claim resistance, and evidence grounding.
@@ -318,7 +323,7 @@ export function EvaluationsPage() {
         )}
 
         {/* Run Lookup */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
+        <div data-tour="evaluations-runs" className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
             2. Inspect Evaluation Run Results
           </h2>

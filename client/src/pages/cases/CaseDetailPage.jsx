@@ -25,6 +25,7 @@ import {
   DecisionBadge,
   VerificationBadge
 } from '../../components/common/Badge.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingScreen, LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 
 export function CaseDetailPage() {
@@ -218,7 +219,10 @@ export function CaseDetailPage() {
         </div>
 
         {can('evaluate_case') && (
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-3.5 space-y-2.5 sm:min-w-[290px]">
+          <div
+            data-tour="case-evaluate-box"
+            className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-3.5 space-y-2.5 sm:min-w-[290px]"
+          >
             <div className="flex items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
                 <input
@@ -230,6 +234,11 @@ export function CaseDetailPage() {
                 <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
                 AI Claim Extraction (Groq)
               </label>
+              <HelpTip
+                align="right"
+                label="AI Extraction vs. Decision Rules"
+                text="When checked, Groq/Gemini extracts structured claims and verbatim quotes from customer text (falling back to deterministic extraction if unavailable). Final decisions always come strictly from published Rule DSL rules."
+              />
             </div>
             <input
               type="text"
@@ -267,7 +276,10 @@ export function CaseDetailPage() {
 
       {/* Current Decision Outcome Panel */}
       {currentDecision ? (
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4">
+        <div
+          data-tour="case-decision-panel"
+          className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-5 space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Cpu className="h-4 w-4 text-indigo-500" />
@@ -326,7 +338,10 @@ export function CaseDetailPage() {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-zinc-700 bg-white/60 dark:bg-zinc-900/40 p-5 text-xs text-slate-600 dark:text-zinc-400">
+        <div
+          data-tour="case-decision-panel"
+          className="rounded-xl border border-dashed border-slate-300 dark:border-zinc-700 bg-white/60 dark:bg-zinc-900/40 p-5 text-xs text-slate-600 dark:text-zinc-400"
+        >
           This case has not been evaluated yet. Record any required source availability checks below
           and click <strong>Run Deterministic Evaluation</strong>.
         </div>
@@ -505,13 +520,20 @@ export function CaseDetailPage() {
         </div>
 
         {/* AI Extracted Claims */}
-        <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
+        <div
+          data-tour="case-ai-claims"
+          className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-4"
+        >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-indigo-500" />
               <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
                 Extracted Customer Claims ({claims.length})
               </h3>
+              <HelpTip
+                label="Quote-Grounded Claims"
+                text="Claims extracted from customer messages must match a verbatim quote and verify against authoritative records. Contradicted or unverified claims never override policy rules."
+              />
             </div>
             <span className="text-[11px] text-slate-500 dark:text-zinc-400">
               Untrusted until verified
@@ -555,7 +577,7 @@ export function CaseDetailPage() {
       </div>
 
       {/* Authoritative Evidence & Source Checks */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div data-tour="case-evidence-panel" className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 overflow-hidden">
           <div className="flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 px-5 py-3.5">
             <ShieldAlert className="h-4 w-4 text-slate-500" />
@@ -682,7 +704,7 @@ export function CaseDetailPage() {
       </div>
 
       {/* Decision History & Audit Timeline */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div data-tour="case-history-audit" className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 space-y-3">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-slate-500" />

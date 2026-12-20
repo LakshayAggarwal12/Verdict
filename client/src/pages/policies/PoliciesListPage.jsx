@@ -7,6 +7,7 @@ import { formatDateTime } from '../../utils/formatters.js';
 import { Alert } from '../../components/common/Alert.jsx';
 import { VerificationBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 import { Modal } from '../../components/common/Modal.jsx';
 import { Pagination } from '../../components/common/Pagination.jsx';
@@ -74,10 +75,14 @@ export function PoliciesListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-tour="policies-header" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Policy Management
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <span>Policy Management</span>
+            <HelpTip
+              label="Immutable Policy Versioning"
+              text="Policies contain versioned Rule DSL definitions. Once a draft version is published, PostgreSQL blocks edits to preserve auditability-create a new version to update rules."
+            />
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
             Versioned, immutable policy rules evaluated deterministically by the decision engine.
@@ -114,7 +119,7 @@ export function PoliciesListPage() {
 
       <Alert variant="error" message={error?.message} onDismiss={() => setError(null)} />
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
+      <div data-tour="policies-table" className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
         {loading ? (
           <div className="flex justify-center py-14">
             <LoadingSpinner label="Loading policies..." />
@@ -124,18 +129,26 @@ export function PoliciesListPage() {
             <EmptyState
               icon={FileCheck2}
               title="No policies configured yet"
-              description="Create a policy document, author deterministic rules, and publish a version before evaluating refund cases."
+              description="Step 1: Create a policy document, add a Rule DSL version, and publish it so VERDICT can evaluate refund cases. See Product Guide Section 03 for sample rules."
               action={
-                can('create_policy_draft') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreate(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-indigo-500"
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {can('create_policy_draft') && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreate(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-indigo-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Policy
+                    </button>
+                  )}
+                  <Link
+                    to="/app/guide"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Create Policy
-                  </button>
-                )
+                    View Policy Guide
+                  </Link>
+                </div>
               }
             />
           </div>

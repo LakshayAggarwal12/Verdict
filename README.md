@@ -1,4 +1,4 @@
-# VERDICT — Evidence-Grounded Deterministic Policy Decision Engine
+# VERDICT - Evidence-Grounded Deterministic Policy Decision Engine
 
 ---
 
@@ -14,7 +14,7 @@ VERDICT separates **untrusted natural-language parsing** from **deterministic, p
 - Reads published, immutable policy versions written in a validated Rule DSL.
 - Verifies authoritative customer transactions, exception-register entries, and data-source availability checks.
 - Uses server-side AI (or deterministic rule fallback) strictly to extract structured claims and exact customer quotes.
-- Cross-checks every claim and order reference against authoritative system records—rejecting cross-customer order references and unverified claims.
+- Cross-checks every claim and order reference against authoritative system records-rejecting cross-customer order references and unverified claims.
 - Outputs exactly one deterministic outcome per evaluation: `approve`, `reject`, `request_info`, or `escalate`, backed by cited `evidence_ids`, `missing_fields`, simulated action records (`external_side_effect = false`), and an immutable PostgreSQL audit trail.
 
 ### Target Users
@@ -67,7 +67,7 @@ flowchart LR
 
 **How a Case Evaluation Flows:**
 1. The frontend sends `POST /api/v1/cases/:caseId/evaluate` with an in-memory Bearer token (and CSRF-protected `httpOnly` cookie session for refreshes).
-2. `evaluation.service.js` loads the single applicable published policy version, customer messages, and authoritative source checks—never inside an open LLM call inside a DB transaction.
+2. `evaluation.service.js` loads the single applicable published policy version, customer messages, and authoritative source checks-never inside an open LLM call inside a DB transaction.
 3. The AI extraction layer (Groq, Gemini, or deterministic fallback) extracts structured claims, verbatim `quoted_text`, and verbatim `referenced_ids` from customer messages.
 4. `evaluation.service.js` resolves transactions belonging strictly to that case's customer (rejecting cross-customer order references) and `evidenceNormalizer.js` verifies SHA-256 hashes, register coverage windows, and conflicting exception records.
 5. `decisionEvaluator.js` runs pure deterministic precedence and priority-sorted Rule DSL evaluation to select `approve`, `reject`, `request_info`, or `escalate`, then persists the decision, evidence links, simulated action, optional human review item, and audit event atomically in PostgreSQL.
@@ -140,13 +140,13 @@ This initializes all tables, indexes, constraints, and immutability triggers, an
 ### Step 5: Run Backend and Frontend Locally
 Open two PowerShell terminals:
 
-**Terminal 1 — Backend API (`http://localhost:4000`):**
+**Terminal 1 - Backend API (`http://localhost:4000`):**
 ```powershell
 cd server
 npm run dev
 ```
 
-**Terminal 2 — Frontend App (`http://localhost:5173`):**
+**Terminal 2 - Frontend App (`http://localhost:5173`):**
 ```powershell
 cd client
 npm run dev
@@ -246,7 +246,7 @@ The AI returns structured JSON validated by Zod (`extractionOutputSchema`):
 
 ### Deterministic Fallback When AI Is Unavailable
 - When `LLM_PROVIDER=none`, an API key is missing, or the Groq/Gemini request times out/fails/returns invalid JSON, VERDICT automatically falls back to `deterministicExtractClaims` (`server/src/ai/deterministicExtractor.js`).
-- The fallback extractor uses regex patterns to capture manager approvals, agent/support promises, verbal/email/chat confirmations, policy waivers/overrides, special permissions, approved-exception claims, wrong refund-window claims, referenced IDs, and dates—preserving exact `quoted_text` substrings and outputting the exact same JSON schema.
+- The fallback extractor uses regex patterns to capture manager approvals, agent/support promises, verbal/email/chat confirmations, policy waivers/overrides, special permissions, approved-exception claims, wrong refund-window claims, referenced IDs, and dates-preserving exact `quoted_text` substrings and outputting the exact same JSON schema.
 
 ---
 

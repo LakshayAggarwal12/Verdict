@@ -33,6 +33,7 @@ import { formatCurrencyMinor, formatRelativeDate } from '../../utils/formatters.
 import { Alert } from '../../components/common/Alert.jsx';
 import { CaseStatusBadge, DecisionBadge, VerificationBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingScreen } from '../../components/common/LoadingSpinner.jsx';
 
 export function DashboardPage() {
@@ -146,10 +147,14 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-tour="dashboard-header" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Operations Overview
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <span>Operations Overview</span>
+            <HelpTip
+              label="Operations Overview"
+              text="Shows live tenant counts, simulated decision outcomes, and quick entry points into policies, cases, and reviews. For deeper hands-on testing steps, open Product Guide in the sidebar."
+            />
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
             Live metrics and refund decision telemetry for{' '}
@@ -184,7 +189,7 @@ export function DashboardPage() {
       <Alert variant="error" message={error?.message} onDismiss={() => setError(null)} />
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div data-tour="dashboard-kpis" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
             <span>Total Refund Cases</span>

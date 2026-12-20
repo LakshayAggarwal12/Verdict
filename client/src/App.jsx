@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { OnboardingProvider } from './context/OnboardingContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { GuestRoute, ProtectedRoute } from './routes/ProtectedRoute.jsx';
 import { AppShell } from './components/layout/AppShell.jsx';
@@ -17,12 +18,14 @@ import { ReviewsPage } from './pages/reviews/ReviewsPage.jsx';
 import { EvaluationsPage } from './pages/evaluations/EvaluationsPage.jsx';
 import { OrganizationPage } from './pages/organization/OrganizationPage.jsx';
 import { SettingsPage } from './pages/settings/SettingsPage.jsx';
+import { ProductGuidePage } from './pages/guide/ProductGuidePage.jsx';
 
 export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <OnboardingProvider>
+          <BrowserRouter>
           <Routes>
             {/* Public routes */}
             <Route path="/" element={<LandingPage />} />
@@ -62,6 +65,7 @@ export function App() {
               <Route path="exceptions" element={<ExceptionsPage />} />
               <Route path="reviews" element={<ReviewsPage />} />
               <Route path="evaluations" element={<EvaluationsPage />} />
+              <Route path="guide" element={<ProductGuidePage />} />
               <Route path="organization" element={<OrganizationPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
@@ -69,7 +73,8 @@ export function App() {
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </BrowserRouter>
+          </BrowserRouter>
+        </OnboardingProvider>
       </AuthProvider>
     </ThemeProvider>
   );

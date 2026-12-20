@@ -7,6 +7,7 @@ import { formatDateTime } from '../../utils/formatters.js';
 import { Alert } from '../../components/common/Alert.jsx';
 import { CaseStatusBadge, DecisionBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 import { Pagination } from '../../components/common/Pagination.jsx';
 import { CreateCaseModal } from '../../components/cases/CreateCaseModal.jsx';
@@ -86,10 +87,14 @@ export function CasesListPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-tour="cases-header" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Refund Cases
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <span>Refund Cases</span>
+            <HelpTip
+              label="Case Evaluation Workflow"
+              text="Create or open a case to inspect customer claims, authoritative order records, and source checks, then run deterministic evaluation. Outcomes are simulated with zero live payment side effects."
+            />
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
             Inspect customer requests, extract AI claims, and run deterministic policy evaluations.
@@ -110,6 +115,7 @@ export function CasesListPage() {
 
       {/* Filters */}
       <form
+        data-tour="cases-filters"
         onSubmit={handleSearchSubmit}
         className="grid gap-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:grid-cols-4"
       >
@@ -163,7 +169,7 @@ export function CasesListPage() {
       <Alert variant="error" message={error?.message} onDismiss={() => setError(null)} />
 
       {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
+      <div data-tour="cases-table" className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
         {loading ? (
           <div className="flex justify-center py-14">
             <LoadingSpinner label="Loading refund cases..." />
@@ -173,18 +179,32 @@ export function CasesListPage() {
             <EmptyState
               icon={Scale}
               title="No matching cases"
-              description="Try clearing filters or create a new refund case to evaluate."
+              description="Make sure a published policy and matching customer transaction exist, then create your first refund case to test deterministic evaluation."
               action={
-                can('create_case') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreate(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-indigo-500"
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {can('create_case') && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreate(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white dark:bg-indigo-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Create Case
+                    </button>
+                  )}
+                  <Link
+                    to="/app/policies"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Create Case
-                  </button>
-                )
+                    Check Policies
+                  </Link>
+                  <Link
+                    to="/app/transactions"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    Check Transactions
+                  </Link>
+                </div>
               }
             />
           </div>

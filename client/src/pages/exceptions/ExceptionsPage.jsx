@@ -6,6 +6,7 @@ import { formatDateTime } from '../../utils/formatters.js';
 import { Alert } from '../../components/common/Alert.jsx';
 import { VerificationBadge } from '../../components/common/Badge.jsx';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
+import { HelpTip } from '../../components/common/HelpTip.jsx';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner.jsx';
 import { Modal } from '../../components/common/Modal.jsx';
 import { Pagination } from '../../components/common/Pagination.jsx';
@@ -94,10 +95,14 @@ export function ExceptionsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-tour="exceptions-header" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
-            Exception Register
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100">
+            <span>Exception Register</span>
+            <HelpTip
+              label="Verified Exception Checking"
+              text="A customer claim of a manager extension only succeeds if an approved, date-valid entry exists here. Conflicting statuses for the same exceptionCode trigger automatic escalation."
+            />
           </h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-zinc-400">
             Official manager-approved extensions and exceptions verified against policy rules.
@@ -144,7 +149,7 @@ export function ExceptionsPage() {
 
       <Alert variant="error" message={error?.message} onDismiss={() => setError(null)} />
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
+      <div data-tour="exceptions-table" className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
         {loading ? (
           <div className="flex justify-center py-14">
             <LoadingSpinner label="Loading exception entries..." />
